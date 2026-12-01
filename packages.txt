@@ -4,3 +4,12 @@ libgomp1
 libglib2.0-0
 libx11-6
 libxext6
+libusb-1.0-0
+libudev1
+libxcb1
+libxau6
+libxdmcp6
+libbsd0
+libtbb12
+libglx0
+libgldispatch0
