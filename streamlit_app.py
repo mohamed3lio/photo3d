@@ -82,7 +82,9 @@ cv.onwheel=e=>{{e.preventDefault();dist=Math.max(1.2,Math.min(10,dist*(e.deltaY>
 def run_pipeline(src, out, fast):
     cmd = [sys.executable, PIPELINE, src, "-o", out, "--frames", "40"]
     if fast:
-        cmd += ["--size", "800", "--features", "3000", "--depth", "7"]
+        cmd += ["--size", "560", "--features", "1800", "--depth", "6"]
+    else:
+        cmd += ["--size", "640", "--features", "2200", "--depth", "6"]
     t0 = time.time()
     box = st.status("جاري المعالجة... (من دقيقتين لعشر دقايق)", expanded=True)
     log = box.empty()
@@ -92,6 +94,8 @@ def run_pipeline(src, out, fast):
         lines.append(line.rstrip())
         log.code("\n".join(lines[-12:]), language="text")
     p.wait()
+    lines.append(f"exit code: {p.returncode}")
+    log.code("\n".join(lines[-12:]), language="text")
     ok = p.returncode == 0 and os.path.exists(os.path.join(out, "viewer.bin"))
     box.update(label=("خلص" if ok else "حصلت مشكلة") + f" ({int(time.time() - t0)} ثانية)", state="complete" if ok else "error")
     return ok, lines
