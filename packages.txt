@@ -1,5 +1,8 @@
 libegl1
+libegl1-mesa
+libgles2
 libgl1
+libgl1-mesa-glx
 libgomp1
 libglib2.0-0
 libx11-6
