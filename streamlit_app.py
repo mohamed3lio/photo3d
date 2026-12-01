@@ -8,6 +8,8 @@ import time
 import streamlit as st
 import streamlit.components.v1 as components
 
+import modelfile
+
 ROOT = os.path.dirname(os.path.abspath(__file__))
 PIPELINE = os.path.join(ROOT, "photo3d.py")
 
@@ -33,16 +35,6 @@ st.caption(
     "الصور بتترفع على السيرفر عشان المعالجة، وبتتمسح مع النتيجة بعد ما تقفل الصفحة. "
     "كل ما الجسم يبقى لوحده في الكادر والخلفية هادية والتداخل بين الصور أكبر، الموديل يطلع أنضف."
 )
-
-with st.form("job"):
-    photos = st.file_uploader(
-        "الصور", type=["jpg", "jpeg", "png", "bmp", "webp", "tif", "tiff"], accept_multiple_files=True
-    )
-    video = st.file_uploader("أو فيديو قصير", type=["mp4", "mov", "avi", "mkv", "webm", "m4v"])
-    frames = st.slider("عدد الإطارات من الفيديو", 12, 80, 40)
-    fast = st.checkbox("سريع (دقة أقل)", value=False)
-    go = st.form_submit_button("ابدأ")
-
 
 VIEWER = """
 <div style="max-width:100%">
@@ -112,6 +104,7 @@ def viewer_html(bin_bytes: bytes) -> str:
     return VIEWER.replace("__DATA__", base64.b64encode(bin_bytes).decode())
 
 
+
 def run_pipeline(src, out, fast):
     cmd = [sys.executable, PIPELINE, src, "-o", out, "--frames", "40"]
     if fast:
@@ -132,6 +125,56 @@ def run_pipeline(src, out, fast):
     ok = p.returncode == 0 and os.path.exists(os.path.join(out, "viewer.bin"))
     box.update(label=("خلص" if ok else "حصلت مشكلة") + f" ({int(time.time() - t0)} ثانية)", state="complete" if ok else "error")
     return ok, lines
+
+
+MODE_BUILD = "صور أو فيديو، والسيرفر يبني الموديل"
+MODE_VIEW = "موديل جاهز عندي، أعرضه زي ما هو"
+
+mode = st.radio("إيه اللي معاك؟", (MODE_BUILD, MODE_VIEW), horizontal=True)
+
+if mode == MODE_VIEW:
+    st.caption(
+        "ارفع موديل عملته بره (KIRI أو Polycam أو غيرهم) بصيغة OBJ أو GLB أو GLTF أو PLY أو STL، "
+        "وهنعرضه هنا وتلفه وتشوفه من كل ناحية. مفيش أي معالجة على السيرفر، الملف بيتعرض زي ما هو."
+    )
+    with st.form("model"):
+        mfile = st.file_uploader("ملف الموديل", type=["obj", "glb", "gltf", "ply", "stl"])
+        extras = st.file_uploader(
+            "ملفات مساعدة لو موجودة (mtl أو تكستشر أو bin)",
+            type=["mtl", "bin", "png", "jpg", "jpeg", "webp", "bmp", "tga"],
+            accept_multiple_files=True,
+        )
+        show = st.form_submit_button("اعرض الموديل")
+
+    if show:
+        if mfile is None:
+            st.warning("ارفع ملف الموديل الأول.")
+        else:
+            try:
+                with st.spinner("بجهز الموديل للعرض..."):
+                    extra = {f.name: f.getvalue() for f in (extras or [])}
+                    V, C, F = modelfile.load_model(mfile.name, mfile.getvalue(), extra)
+                    blob, nv, nt = modelfile.viewer_bytes(V, C, F)
+                st.success(f"جاهز: {nv:,} رأس، {nt:,} مثلث من {mfile.name}")
+                components.html(viewer_html(blob), height=520, scrolling=False)
+                st.download_button("نزّل الملف تاني", mfile.getvalue(), file_name=mfile.name)
+            except Exception as exc:
+                st.error(f"مقدرتش أقرا الملف ده: {exc}")
+                st.caption(
+                    "لو الملف GLTF ومحتاج ملف .bin أو تكستشر جنبه، ارفعهم في الخانة التانية. "
+                    "GLB و OBJ و PLY و STL بيتبعتوا لوحدهم عادة."
+                )
+    st.stop()
+
+
+with st.form("job"):
+    photos = st.file_uploader(
+        "الصور", type=["jpg", "jpeg", "png", "bmp", "webp", "tif", "tiff"], accept_multiple_files=True
+    )
+    video = st.file_uploader("أو فيديو قصير", type=["mp4", "mov", "avi", "mkv", "webm", "m4v"])
+    frames = st.slider("عدد الإطارات من الفيديو", 12, 80, 40)
+    fast = st.checkbox("سريع (دقة أقل)", value=False)
+    go = st.form_submit_button("ابدأ")
 
 
 if go:
