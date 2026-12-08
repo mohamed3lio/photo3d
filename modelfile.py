@@ -396,7 +396,10 @@ def load_gltf(data, extra=None, glb_bin=None):
             else:
                 F = (np.arange(len(V)) // 3 * 3).reshape(-1, 3) + off if len(V) % 3 == 0 else None
             Vs.append(V)
-            Cs.append(C)
+            # Keep one color row per vertex for every primitive. Concatenating
+            # a mix of textured/colorized primitives and uncolored primitives
+            # previously crashed because NumPy cannot concatenate None values.
+            Cs.append(C if C is not None else np.tile(GREY, (len(V), 1)))
             if F is not None:
                 Fs.append(F)
             off += len(V)
